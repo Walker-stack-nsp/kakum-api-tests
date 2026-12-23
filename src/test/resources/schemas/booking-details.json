@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "BookingDetailsResponse",
+  "description": "From openapi.json. Required fields are the ones a client relies on. Extra fields are allowed, so new fields such as seasonal pricing details do not break the suite.",
+  "type": "object",
+  "required": ["id", "cabinId", "checkIn", "checkOut", "nights", "guests", "guestName", "phone", "totalPrice", "currency"],
+  "properties": {
+    "id": { "type": "integer" },
+    "cabinId": { "type": "integer" },
+    "checkIn": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "checkOut": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "nights": { "type": "integer", "minimum": 1 },
+    "guests": { "type": "integer", "minimum": 1 },
+    "guestName": { "type": "string", "minLength": 1 },
+    "phone": { "type": "string", "minLength": 1 },
+    "totalPrice": { "type": "number", "minimum": 0 },
+    "currency": { "type": "string", "minLength": 3, "maxLength": 3 }
+  }
+}

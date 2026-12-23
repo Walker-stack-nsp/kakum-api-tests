@@ -3,7 +3,10 @@ package com.kakum.lodge.apitests;
 import io.qameta.allure.restassured.AllureRestAssured;
 import io.restassured.RestAssured;
 import io.restassured.builder.RequestSpecBuilder;
+import io.restassured.config.JsonConfig;
+import io.restassured.config.RestAssuredConfig;
 import io.restassured.http.ContentType;
+import io.restassured.path.json.config.JsonPathConfig;
 import org.junit.jupiter.api.BeforeAll;
 
 import java.math.BigDecimal;
@@ -36,6 +39,10 @@ public abstract class ApiTestBase {
     protected static final String V2_BOOKING_HISTORY = "/api/v2/bookings/{id}/history";
     protected static final String V2_CABIN_AVAILABILITY = "/api/v2/cabins/{cabinId}/availability";
 
+    // ADDED constants, just above IDEMPOTENCY_KEY
+    protected static final String BOOKING_DETAILS_SCHEMA = "schemas/booking-details.json";
+    protected static final String API_ERROR_SCHEMA = "schemas/api-error.json";
+
     protected static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     protected static final String LOCATION = "Location";
 
@@ -62,6 +69,10 @@ public abstract class ApiTestBase {
     @BeforeAll
     static void pointRestAssuredAtTheApi() {
         RestAssured.baseURI = System.getProperty(BASE_URL_PROPERTY, DEFAULT_BASE_URL);
+        // Reads prices as BigDecimal, not float, so 5000.00 is compared exactly.
+        RestAssured.config = RestAssuredConfig.config().jsonConfig(JsonConfig.jsonConfig()
+                .numberReturnType(JsonPathConfig.NumberReturnType.BIG_DECIMAL));
+
         RestAssured.requestSpecification = new RequestSpecBuilder()
                 .setContentType(ContentType.JSON)
                 .setAccept(ContentType.JSON)

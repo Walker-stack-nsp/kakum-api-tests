@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "ApiError",
+  "description": "From openapi.json: the one error shape every handled error uses. Extra fields are allowed.",
+  "type": "object",
+  "required": ["timestamp", "status", "error", "message", "fields"],
+  "properties": {
+    "timestamp": { "type": "string", "minLength": 1 },
+    "status": { "type": "integer", "minimum": 400, "maximum": 599 },
+    "error": { "type": "string", "minLength": 1 },
+    "message": { "type": "string", "minLength": 1 },
+    "fields": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    }
+  }
+}
