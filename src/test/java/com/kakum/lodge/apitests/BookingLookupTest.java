@@ -81,7 +81,7 @@ class BookingLookupTest extends ApiTestBase {
         long cabinId = createFreshCabin();
         long bookingId = createV2Booking(newIdempotencyKey(), standardStayJson(cabinId));
         given()
-                .body(withGuests(standardStayJson(cabinId), UPDATED_GUESTS))
+                .body(stayJson(cabinId, STAY_CHECK_IN, STAY_CHECK_OUT, UPDATED_GUESTS))
                 .when()
                 .put(V1_BOOKING_BY_ID, bookingId)
                 .then()
@@ -125,9 +125,5 @@ class BookingLookupTest extends ApiTestBase {
                 .then()
                 .statusCode(NOT_FOUND)
                 .body(matchesJsonSchemaInClasspath(API_ERROR_SCHEMA));
-    }
-
-    private static String withGuests(String stayJson, int guests) {
-        return stayJson.replace("\"guests\": " + GUESTS, "\"guests\": " + guests);
     }
 }

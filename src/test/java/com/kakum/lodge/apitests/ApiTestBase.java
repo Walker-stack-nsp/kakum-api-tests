@@ -45,6 +45,7 @@ public abstract class ApiTestBase {
     protected static final String BOOKING_HISTORY_SCHEMA = "schemas/booking-history.json";
     protected static final String AVAILABILITY_SCHEMA = "schemas/availability.json";
     protected static final String CABIN_SCHEMA = "schemas/cabin.json";
+    protected static final String BOOKING_SCHEMA = "schemas/booking.json";
 
     protected static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     protected static final String LOCATION = "Location";
@@ -137,7 +138,13 @@ public abstract class ApiTestBase {
 
     /** A booking body; v1 and v2 accept the same fields. */
     protected static String stayJson(long cabinId, LocalDate checkIn, LocalDate checkOut) {
-        return STAY_JSON.formatted(cabinId, checkIn, checkOut, GUESTS, GUEST_NAME, PHONE);
+        return stayJson(cabinId, checkIn, checkOut, GUESTS);
+    }
+
+    /** A booking body for a chosen number of guests. */
+    protected static String stayJson(long cabinId, LocalDate checkIn, LocalDate checkOut,
+                                     int guests) {
+        return STAY_JSON.formatted(cabinId, checkIn, checkOut, guests, GUEST_NAME, PHONE);
     }
 
     /** The standard stay from the test plan: 10 to 15 January 2030. */
