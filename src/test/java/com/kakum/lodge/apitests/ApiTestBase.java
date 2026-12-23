@@ -44,6 +44,7 @@ public abstract class ApiTestBase {
     protected static final String API_ERROR_SCHEMA = "schemas/api-error.json";
     protected static final String BOOKING_HISTORY_SCHEMA = "schemas/booking-history.json";
     protected static final String AVAILABILITY_SCHEMA = "schemas/availability.json";
+    protected static final String CABIN_SCHEMA = "schemas/cabin.json";
 
     protected static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     protected static final String LOCATION = "Location";
@@ -63,7 +64,7 @@ public abstract class ApiTestBase {
     private static final String DEFAULT_BASE_URL = "http://localhost:8080";
     private static final int CABIN_SLEEPS = 6;
     private static final String CABIN_JSON = """
-            {"name": "Test cabin %s", "sleeps": %d, "nightlyRate": %s}""";
+            {"name": "%s", "sleeps": %d, "nightlyRate": %s}""";
     private static final String STAY_JSON = """
             {"cabinId": %d, "checkIn": "%s", "checkOut": "%s", "guests": %d, \
             "guestName": "%s", "phone": "%s"}""";
@@ -93,12 +94,22 @@ public abstract class ApiTestBase {
     /** A cabin that belongs to one test only, so its bookings never meet another test's. */
     protected static long createFreshCabin() {
         return given()
-                .body(CABIN_JSON.formatted(UUID.randomUUID(), CABIN_SLEEPS, NIGHTLY_RATE))
+                .body(cabinJson(newCabinName(), CABIN_SLEEPS, NIGHTLY_RATE))
                 .when()
                 .post(CABINS)
                 .then()
                 .statusCode(CREATED)
                 .extract().jsonPath().getLong("id");
+    }
+
+    /** A cabin name no other test uses, so a test can tell its own cabin apart. */
+    protected static String newCabinName() {
+        return "Test cabin " + UUID.randomUUID();
+    }
+
+    /** A cabin body with the given details. */
+    protected static String cabinJson(String name, int sleeps, BigDecimal nightlyRate) {
+        return CABIN_JSON.formatted(name, sleeps, nightlyRate);
     }
 
     /** How many current bookings the cabin has, read through the v1 list endpoint. */

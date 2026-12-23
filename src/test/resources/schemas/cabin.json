@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "CabinResponse",
+  "description": "From openapi.json: the v1 cabin. Extra fields are allowed.",
+  "type": "object",
+  "required": ["id", "name", "sleeps", "nightlyRate"],
+  "properties": {
+    "id": { "type": "integer" },
+    "name": { "type": "string", "minLength": 1 },
+    "sleeps": { "type": "integer", "minimum": 1 },
+    "nightlyRate": { "type": "number", "minimum": 0 }
+  }
+}
