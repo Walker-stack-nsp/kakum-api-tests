@@ -1,0 +1,10 @@
+# Build output, including allure-results and the generated report
+target/
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+
+# OS files
+.DS_Store
