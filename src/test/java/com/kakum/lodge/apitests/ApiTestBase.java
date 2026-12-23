@@ -42,6 +42,7 @@ public abstract class ApiTestBase {
     // ADDED constants, just above IDEMPOTENCY_KEY
     protected static final String BOOKING_DETAILS_SCHEMA = "schemas/booking-details.json";
     protected static final String API_ERROR_SCHEMA = "schemas/api-error.json";
+    protected static final String BOOKING_HISTORY_SCHEMA = "schemas/booking-history.json";
 
     protected static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     protected static final String LOCATION = "Location";
