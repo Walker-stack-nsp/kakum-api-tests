@@ -60,7 +60,7 @@ class RetrySafetyTest extends ApiTestBase {
         // given a booking made with a key
         long cabinId = createFreshCabin();
         String key = newIdempotencyKey();
-        bookWithKey(key, standardStayJson(cabinId));
+        createV2Booking(key, standardStayJson(cabinId));
 
         // when the same key is sent with other dates
         given()
@@ -108,7 +108,7 @@ class RetrySafetyTest extends ApiTestBase {
     void aRetryThatLostItsKeyStillCannotDoubleBook() {
         // given a booking already made
         long cabinId = createFreshCabin();
-        bookWithKey(newIdempotencyKey(), standardStayJson(cabinId));
+        createV2Booking(newIdempotencyKey(), standardStayJson(cabinId));
 
         // when the same details arrive with a new key
         given()
@@ -120,15 +120,5 @@ class RetrySafetyTest extends ApiTestBase {
                 .then()
                 .statusCode(CONFLICT);
         assertEquals(1, countBookingsForCabin(cabinId));
-    }
-
-    private static void bookWithKey(String key, String body) {
-        given()
-                .header(IDEMPOTENCY_KEY, key)
-                .body(body)
-                .when()
-                .post(V2_BOOKINGS)
-                .then()
-                .statusCode(CREATED);
     }
 }

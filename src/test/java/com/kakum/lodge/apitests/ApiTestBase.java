@@ -99,6 +99,18 @@ public abstract class ApiTestBase {
                 .extract().jsonPath().getList("$").size();
     }
 
+    /** Books a stay through v2 and returns its id. Sets up a booking that already exists. */
+    protected static long createV2Booking(String key, String body) {
+        return given()
+                .header(IDEMPOTENCY_KEY, key)
+                .body(body)
+                .when()
+                .post(V2_BOOKINGS)
+                .then()
+                .statusCode(CREATED)
+                .extract().jsonPath().getLong("id");
+    }
+
     /** A booking body; v1 and v2 accept the same fields. */
     protected static String stayJson(long cabinId, LocalDate checkIn, LocalDate checkOut) {
         return STAY_JSON.formatted(cabinId, checkIn, checkOut, GUESTS, GUEST_NAME, PHONE);
