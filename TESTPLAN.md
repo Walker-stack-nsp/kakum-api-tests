@@ -13,11 +13,12 @@ The front desk depends on two guarantees above all:
 | G3 | Every endpoint keeps the status codes, headers and body shapes its contract promises | the endpoint test classes in section 5 |
 | G4 | The front desk's v1 endpoints keep behaving exactly as they do today | `CabinApiTest`, `BookingApiTest` |
 
+If G1 or G2 breaks, at least one named test above goes red and the pipeline stops the release.
 
 ## 2. System under test
 
 - The Kakum Lodge API (repo `spring-web-c-kakum-lodge`), run unchanged on PostgreSQL. **Its code is never modified to make a test pass.**
-- The contract is `api-docs.json`, a snapshot of `/v3/api-docs` taken on 2026-12-23 and committed with this plan.
+- The contract is `openapi.json`, a snapshot of `/v3/api-docs` taken on 2026-12-23 and committed with this plan.
 - The suite reaches the API at a base URL set by the system property `api.base-url`
   (default `http://localhost:8080`), so the same tests run on a laptop, in Docker and in CI.
 
@@ -39,6 +40,7 @@ The front desk depends on two guarantees above all:
 | Many simultaneous requests (load or race testing) | Over HTTP the result depends on timing, so it would be flaky. The API's own repo already proves this with 8 threads (`CabinBookingConcurrencyTest`). G1 and G2 are proved here with sequential requests |
 | v1 refusing overlaps | v1 does not refuse overlaps, by design (see the API's `DESIGN-RATIONALE.md`). The suite instead proves that **v2 refuses to overlap a v1 booking** |
 | Waiting 24 hours to see a key expire | Not practical in a pipeline. See contract gap C4 |
+| The v1 error body for a path id that is not a number | It is Spring Boot's default body, not `ApiError`, and no contract defines it. See contract gap C6 |
 | Authentication, performance, XML | The API has no authentication, no performance target, and answers only in JSON |
 
 ## 4. Tools
@@ -108,8 +110,12 @@ Existing stay on a fresh cabin: 10 to 15 of a month.
 ### 5.5 v1 cabins and bookings (G4): `CabinApiTest`, `BookingApiTest`
 
 Each endpoint in 3.1: the happy path (`200`, `201` + `Location`, `204` with an empty body, then
-`404` on a follow-up `GET`), an unknown id (`404`), and invalid input (`400` with `fields`).
-v1 bookings also: the `?cabinId=` filter returns only that cabin's bookings.
+`404` on a follow-up `GET`), an unknown id (`404`), and invalid input on `POST` and `PUT` (`400`
+with `fields`). Every write is read back with a `GET`, and a refused update leaves the record
+unchanged. v1 bookings also: the `?cabinId=` filter returns only that cabin's bookings.
+
+v1 reports a check-out that is not after check-in with a `message` and empty `fields`, while v2
+names `fields.checkOut`. Each version is asserted as it really behaves.
 
 ### 5.6 Test data
 
@@ -148,9 +154,12 @@ Each gap is reported, and the suite asserts the behaviour the front desk actuall
 | C3 | v1 endpoints list no error responses | `400` and `404` with `ApiError` | Tests assert the real errors |
 | C4 | The `Idempotency-Key` is "remembered for 24 hours" | Keys never expire | Reported; not testable in a pipeline (section 3) |
 | C5 | Every response's media type is `*/*` | `application/json` | Tests assert `application/json` |
+| C6 | Nothing (see C3) | A v1 path id that is not a number (`GET /api/cabins/abc`) gets `400` with Spring Boot's default body: `timestamp`, `status`, `error`, `path`. It has no `message` and no `fields`, unlike every other error | Reported; not asserted (section 3). Every other v1 `400` is asserted with the `ApiError` schema |
 
 C1 to C3 and C5 come from v1 having no OpenAPI annotations, so the spec shows springdoc's
-defaults. C4 is wrong wording. All five are documentation defects for the API's owners to fix.
+defaults. C4 is wrong wording. Those five are documentation defects. C6 is a code gap: the
+handler that turns a wrongly typed id into `ApiError` covers only v2 controllers, so for v1 Spring
+Boot answers instead. All six are for the API's owners to fix.
 
 ## 8. How the suite runs
 
