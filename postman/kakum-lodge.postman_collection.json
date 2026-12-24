@@ -1,0 +1,1119 @@
+{
+  "info": {
+    "name": "Kakum Lodge API",
+    "description": "Kakum Lodge API, for exploring and sanity-checking by hand (TESTPLAN.md section 4).\n\nHow to run: start the API, then run the whole collection with the Collection Runner, top to bottom. Folder 1 creates the cabin that every later request uses, so run it first. Change `baseUrl` in the collection's Variables tab if the API is not on http://localhost:8080.\n\nEach run creates its own cabin, so it can be run again and again. The test data matches TESTPLAN.md section 5.6.\n\nThe pipeline does not run this collection: the automated suite is the REST Assured project.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Runs after every request. Kakum answers in JSON, except for an empty 204.",
+          "if (pm.response.code !== 204) {",
+          "    pm.test(\"Answers in JSON\", () => {",
+          "        pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+          "    });",
+          "}",
+          "",
+          "// Every handled error carries the ApiError shape from openapi.json. Extra fields are allowed.",
+          "if (pm.response.code >= 400) {",
+          "    pm.test(\"Error has the ApiError shape\", () => {",
+          "        const error = pm.response.json();",
+          "        pm.expect(error).to.include.all.keys(\"timestamp\", \"status\", \"error\", \"message\", \"fields\");",
+          "        pm.expect(error.status).to.eql(pm.response.code);",
+          "    });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "cabinId",
+      "value": ""
+    },
+    {
+      "key": "spareCabinId",
+      "value": ""
+    },
+    {
+      "key": "bookingId",
+      "value": ""
+    },
+    {
+      "key": "v1BookingId",
+      "value": ""
+    },
+    {
+      "key": "idempotencyKey",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Setup",
+      "description": "Run first. Creates the cabin that every later request uses.",
+      "item": [
+        {
+          "name": "Check the API is up",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"The API answers with its OpenAPI 3 contract\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().openapi).to.match(/^3\\./);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3/api-docs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3",
+                "api-docs"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create a test cabin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Cabin is created: 201 with a Location\", () => {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(pm.response.headers.get(\"Location\")).to.match(/\\/api\\/cabins\\/\\d+$/);",
+                  "});",
+                  "pm.collectionVariables.set(\"cabinId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cabins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cabins"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test cabin {{$guid}}\",\n  \"sleeps\": 6,\n  \"nightlyRate\": 1000.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Retry safety (G1)",
+      "description": "A retried booking request returns the original booking and books nothing twice.",
+      "item": [
+        {
+          "name": "Book a stay",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// One key for this request and its retry, so Kakum can recognise the retry.",
+                  "pm.collectionVariables.set(\"idempotencyKey\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const booking = pm.response.json();",
+                  "pm.test(\"Booking is created: 201 with a Location\", () => {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(pm.response.headers.get(\"Location\")).to.match(/\\/api\\/v2\\/bookings\\/\\d+$/);",
+                  "});",
+                  "pm.test(\"Five nights at 1000.00 cost 5000.00 GHS\", () => {",
+                  "    pm.expect(booking.nights).to.eql(5);",
+                  "    pm.expect(booking.totalPrice).to.eql(5000);",
+                  "    pm.expect(booking.currency).to.eql(\"GHS\");",
+                  "});",
+                  "pm.collectionVariables.set(\"bookingId\", booking.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "bookings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cabinId\": {{cabinId}},\n  \"checkIn\": \"2030-01-10\",\n  \"checkOut\": \"2030-01-15\",\n  \"guests\": 2,\n  \"guestName\": \"Ama Mensah\",\n  \"phone\": \"0244123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Send the same request again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const bookingId = String(pm.collectionVariables.get(\"bookingId\"));",
+                  "pm.test(\"The retry returns the original booking: 200, same id\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(String(pm.response.json().id)).to.eql(bookingId);",
+                  "});",
+                  "pm.test(\"Location still points at the original booking\", () => {",
+                  "    pm.expect(pm.response.headers.get(\"Location\")).to.match(new RegExp(`/api/v2/bookings/${bookingId}$`));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "bookings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cabinId\": {{cabinId}},\n  \"checkIn\": \"2030-01-10\",\n  \"checkOut\": \"2030-01-15\",\n  \"guests\": 2,\n  \"guestName\": \"Ama Mensah\",\n  \"phone\": \"0244123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reuse the key with other details",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"A key reused for a different booking is refused: 422\", () => {",
+                  "    pm.response.to.have.status(422);",
+                  "    pm.expect(pm.response.json().message).to.include(pm.collectionVariables.get(\"idempotencyKey\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "bookings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cabinId\": {{cabinId}},\n  \"checkIn\": \"2030-01-10\",\n  \"checkOut\": \"2030-01-15\",\n  \"guests\": 3,\n  \"guestName\": \"Ama Mensah\",\n  \"phone\": \"0244123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Count the cabin's bookings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No duplicate was made: the cabin has exactly one booking\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json()).to.have.lengthOf(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings?cabinId={{cabinId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings"
+              ],
+              "query": [
+                {
+                  "key": "cabinId",
+                  "value": "{{cabinId}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Overlaps (G2)",
+      "description": "A stay that overlaps a booking is refused, and availability agrees.",
+      "item": [
+        {
+          "name": "Book an overlapping stay",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"An overlapping stay is refused: 409, naming the booked dates\", () => {",
+                  "    pm.response.to.have.status(409);",
+                  "    const error = pm.response.json();",
+                  "    pm.expect(error.error).to.eql(\"Conflict\");",
+                  "    pm.expect(error.message).to.include(\"2030-01-10\").and.include(\"2030-01-15\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "bookings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cabinId\": {{cabinId}},\n  \"checkIn\": \"2030-01-12\",\n  \"checkOut\": \"2030-01-17\",\n  \"guests\": 2,\n  \"guestName\": \"Ama Mensah\",\n  \"phone\": \"0244123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Check availability for those dates",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const availability = pm.response.json();",
+                  "pm.test(\"The cabin is not free for those dates\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(availability.available).to.eql(false);",
+                  "});",
+                  "pm.test(\"The clash shows its dates and no guest details\", () => {",
+                  "    const clash = availability.bookedRanges[0];",
+                  "    pm.expect(clash.checkIn).to.eql(\"2030-01-10\");",
+                  "    pm.expect(clash.checkOut).to.eql(\"2030-01-15\");",
+                  "    pm.expect(clash).to.not.have.property(\"guestName\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/cabins/{{cabinId}}/availability?checkIn=2030-01-12&checkOut=2030-01-17",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "cabins",
+                "{{cabinId}}",
+                "availability"
+              ],
+              "query": [
+                {
+                  "key": "checkIn",
+                  "value": "2030-01-12"
+                },
+                {
+                  "key": "checkOut",
+                  "value": "2030-01-17"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. v2 lookup and history",
+      "description": "Reading the v2 booking back, with its history.",
+      "item": [
+        {
+          "name": "Get the booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"The booking is read back: 200, same id and guest\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const booking = pm.response.json();",
+                  "    pm.expect(String(booking.id)).to.eql(String(pm.collectionVariables.get(\"bookingId\")));",
+                  "    pm.expect(booking.guestName).to.eql(\"Ama Mensah\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/bookings/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "bookings",
+                "{{bookingId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get its history",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"History starts with CREATED\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const history = pm.response.json();",
+                  "    pm.expect(history[0].sequence).to.eql(1);",
+                  "    pm.expect(history[0].action).to.eql(\"CREATED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/bookings/{{bookingId}}/history",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "bookings",
+                "{{bookingId}}",
+                "history"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. v1 cabins",
+      "description": "Every v1 cabin endpoint. The delete uses a spare cabin, so the test cabin stays.",
+      "item": [
+        {
+          "name": "List cabins",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"The list includes the test cabin\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const ids = pm.response.json().map(cabin => String(cabin.id));",
+                  "    pm.expect(ids).to.include(String(pm.collectionVariables.get(\"cabinId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cabins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cabins"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get the cabin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"The cabin is read back: 200, same id\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(String(pm.response.json().id)).to.eql(String(pm.collectionVariables.get(\"cabinId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cabins/{{cabinId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cabins",
+                "{{cabinId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update the cabin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"The cabin is updated: 200, now sleeps 8\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().sleeps).to.eql(8);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cabins/{{cabinId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cabins",
+                "{{cabinId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test cabin {{$guid}}\",\n  \"sleeps\": 8,\n  \"nightlyRate\": 1000.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Create a spare cabin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Spare cabin is created: 201\", () => {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.collectionVariables.set(\"spareCabinId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cabins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cabins"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test cabin {{$guid}}\",\n  \"sleeps\": 6,\n  \"nightlyRate\": 1000.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete the spare cabin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"The cabin is deleted: 204 with no body\", () => {",
+                  "    pm.response.to.have.status(204);",
+                  "    pm.expect(pm.response.text()).to.eql(\"\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cabins/{{spareCabinId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cabins",
+                "{{spareCabinId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get the deleted cabin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"The deleted cabin is gone: 404\", () => {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cabins/{{spareCabinId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cabins",
+                "{{spareCabinId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. v1 bookings",
+      "description": "Every v1 booking endpoint. v1 and v2 share one booking history.",
+      "item": [
+        {
+          "name": "Create a v1 booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Booking is created: 201 with a Location\", () => {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(pm.response.headers.get(\"Location\")).to.match(/\\/api\\/bookings\\/\\d+$/);",
+                  "});",
+                  "pm.collectionVariables.set(\"v1BookingId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cabinId\": {{cabinId}},\n  \"checkIn\": \"2030-02-01\",\n  \"checkOut\": \"2030-02-05\",\n  \"guests\": 2,\n  \"guestName\": \"Ama Mensah\",\n  \"phone\": \"0244123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get the v1 booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"The booking is read back: 200, same id and dates\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const booking = pm.response.json();",
+                  "    pm.expect(String(booking.id)).to.eql(String(pm.collectionVariables.get(\"v1BookingId\")));",
+                  "    pm.expect(booking.checkIn).to.eql(\"2030-02-01\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings/{{v1BookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{v1BookingId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update the v1 booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"The booking is updated: 200, now for 4 guests\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().guests).to.eql(4);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings/{{v1BookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{v1BookingId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cabinId\": {{cabinId}},\n  \"checkIn\": \"2030-02-01\",\n  \"checkOut\": \"2030-02-05\",\n  \"guests\": 4,\n  \"guestName\": \"Ama Mensah\",\n  \"phone\": \"0244123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete the v1 booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"The booking is deleted: 204 with no body\", () => {",
+                  "    pm.response.to.have.status(204);",
+                  "    pm.expect(pm.response.text()).to.eql(\"\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings/{{v1BookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{v1BookingId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Its history keeps every change",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"History shows CREATED, UPDATED, CANCELLED in order\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const actions = pm.response.json().map(entry => entry.action);",
+                  "    pm.expect(actions).to.eql([\"CREATED\", \"UPDATED\", \"CANCELLED\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/bookings/{{v1BookingId}}/history",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "bookings",
+                "{{v1BookingId}}",
+                "history"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Errors",
+      "description": "Refused requests. The collection-level check confirms each error has the ApiError shape.",
+      "item": [
+        {
+          "name": "Book without an Idempotency-Key",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"A missing key is refused: 400 on the header\", () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().fields[\"Idempotency-Key\"]).to.eql(\"is required\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "bookings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cabinId\": {{cabinId}},\n  \"checkIn\": \"2030-03-01\",\n  \"checkOut\": \"2030-03-05\",\n  \"guests\": 2,\n  \"guestName\": \"Ama Mensah\",\n  \"phone\": \"0244123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Book with invalid fields",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Invalid fields are refused: 400, naming each one\", () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().fields)",
+                  "        .to.include.all.keys(\"checkIn\", \"checkOut\", \"guests\", \"guestName\", \"phone\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "bookings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cabinId\": {{cabinId}},\n  \"guests\": 0,\n  \"guestName\": \"\",\n  \"phone\": \"abc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Book an unknown cabin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"An unknown cabin is refused: 404\", () => {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(pm.response.json().message).to.eql(\"Cabin 999999999 not found\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "bookings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cabinId\": 999999999,\n  \"checkIn\": \"2030-03-01\",\n  \"checkOut\": \"2030-03-05\",\n  \"guests\": 2,\n  \"guestName\": \"Ama Mensah\",\n  \"phone\": \"0244123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
