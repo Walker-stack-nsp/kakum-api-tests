@@ -82,6 +82,10 @@ jobs:
         if: always()
         run: docker cp api-tests:/home/tester/suite/target ./target
 
+      - name: Generate the Allure report
+        if: always()
+        run: mvn -B -q allure:report
+
       - name: Upload the test results
         if: always()
         uses: actions/upload-artifact@v7
@@ -91,4 +95,12 @@ jobs:
             target/surefire-reports
             target/allure-results
             api.log
+          retention-days: 14
+
+      - name: Upload the Allure report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-report
+          path: target/site/allure-maven-plugin
           retention-days: 14
