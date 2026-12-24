@@ -1,0 +1,94 @@
+name: API tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  api-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: kakum
+          POSTGRES_USER: kakum
+          POSTGRES_PASSWORD: kakum
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kakum"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # Throwaway credentials for this job's own database. Nothing else uses them.
+      DB_URL: jdbc:postgresql://localhost:5432/kakum
+      DB_USERNAME: kakum
+      DB_PASSWORD: kakum
+      API_BASE_URL: http://localhost:8080
+
+    steps:
+      - name: Check out the test suite
+        uses: actions/checkout@v7
+
+      - name: Check out the Kakum API
+        uses: actions/checkout@v7
+        with:
+          repository: Benney-Walker/spring-web-c-kakum-lodge
+          path: kakum-api
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build the API
+        working-directory: kakum-api
+        run: mvn -B -q -DskipTests package
+
+      - name: Start the API
+        working-directory: kakum-api
+        run: nohup java -jar target/cabins-api-1.0.0.jar > ../api.log 2>&1 &
+
+      - name: Wait until the API answers
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -sf "$API_BASE_URL/v3/api-docs" > /dev/null; then
+              echo "The API is up after $attempt tries"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "The API did not start within 2 minutes. Its log:"
+          cat api.log
+          exit 1
+
+      - name: Build the test image
+        run: docker build -t kakum-api-tests .
+
+      # Host networking lets the container reach the API on the runner's localhost.
+      # A failed test makes Maven, the container and so this step fail, which fails the build.
+      - name: Run the suite in Docker
+        run: docker run --name api-tests --network host -e API_BASE_URL kakum-api-tests
+
+      - name: Copy the results out of the container
+        if: always()
+        run: docker cp api-tests:/home/tester/suite/target ./target
+
+      - name: Upload the test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: |
+            target/surefire-reports
+            target/allure-results
+            api.log
+          retention-days: 14
