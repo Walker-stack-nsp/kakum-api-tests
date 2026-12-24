@@ -21,6 +21,9 @@
         <allure.version>2.35.4</allure.version>
         <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
         <maven-surefire-plugin.version>3.5.2</maven-surefire-plugin.version>
+        <allure-maven.version>3.2.0</allure-maven.version>
+        <!-- Allure 2 runs on Java alone, so the report needs no Node.js. -->
+        <allure-report.version>2.44.0</allure-report.version>
 
         <!-- Where the API runs. Override with -Dapi.base-url=... in Docker and CI. -->
         <api.base-url>http://localhost:8080</api.base-url>
@@ -89,6 +92,16 @@
                         <api.base-url>${api.base-url}</api.base-url>
                         <allure.results.directory>${project.build.directory}/allure-results</allure.results.directory>
                     </systemPropertyVariables>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>io.qameta.allure</groupId>
+                <artifactId>allure-maven</artifactId>
+                <version>${allure-maven.version}</version>
+                <configuration>
+                    <reportVersion>${allure-report.version}</reportVersion>
+                    <!-- One HTML file with everything inside, so it opens from the artifact. -->
+                    <singleFile>true</singleFile>
                 </configuration>
             </plugin>
         </plugins>

@@ -1,6 +1,9 @@
 # Build output, including allure-results and the generated report
 target/
 
+# The Allure command-line tool, downloaded by the allure-maven plugin
+.allure/
+
 # IDE files
 .idea/
 *.iml

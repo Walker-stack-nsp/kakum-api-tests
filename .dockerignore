@@ -1,5 +1,6 @@
 # Keep old build output, git history and IDE files out of the image.
 target/
+.allure/
 .git/
 .github/
 .idea/
