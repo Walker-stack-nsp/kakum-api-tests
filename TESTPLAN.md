@@ -90,11 +90,12 @@ Existing stay on a fresh cabin: 10 to 15 of a month.
 | `createsABookingWithLocationAndPrice` | `201`, `Location` ends in `/api/v2/bookings/{id}`, body matches the schema, `nights` and `totalPrice` = nights × rate, `currency` = `GHS` |
 | `rejectsInvalidFieldsWithFieldLevelDetail` | `400`, `fields` names each bad field (`guests`, `guestName`, `phone`, dates) |
 | `rejectsACheckOutThatIsNotAfterCheckIn` | `400`, `fields.checkOut` |
-| `rejectsAMissingBlankOrOverLongKey` (parameterised) | `400`, `fields["Idempotency-Key"]` |
+| `rejectsControlCharactersInTheGuestName` | `400`, `fields.guestName` |
+| `rejectsAMissingIdempotencyKey`, `rejectsABlankIdempotencyKey`, `rejectsAnOverLongIdempotencyKey` | `400`, `fields["Idempotency-Key"]` is `is required`, `must not be blank`, `must be at most 64 characters` |
 | `rejectsUnreadableJson` | `400`, `fields.checkIn` = `has the wrong format` |
 | `refusesAnUnknownCabinWith404` | `404`, `ApiError` |
 | `fetchesABookingWithItsPrice` | `GET` returns `200` with the same values as the create |
-| `anUnknownOrNonNumericBookingIdIsRefused` | `404` for an unknown id, `400` for `abc` |
+| `anUnknownBookingIdIs404`, `aNonNumericBookingIdIs400` | `404` for an unknown id; `400` with `fields.id` for `abc` |
 | `historyKeepsEveryChangeEvenAfterCancel` | v2 create, v1 update, v1 delete: history has `CREATED`, `UPDATED`, `CANCELLED` in order; v2 `GET` is then `404`, history still `200` |
 | `historyOfABookingThatNeverExistedIs404` | `404` |
 
@@ -102,9 +103,9 @@ Existing stay on a fresh cabin: 10 to 15 of a month.
 
 | Test | Expectation |
 | --- | --- |
-| `aFreeCabinIsAvailableWithAQuote` | `200`, `available: true`, `quotedPrice` = nights × rate, empty `bookedRanges` |
-| `checkingAvailabilityCreatesNothing` | Booking count unchanged |
-| `badDatesAreRefused` (parameterised) | Missing date, bad format, check-out not after check-in: `400` with the field named |
+| `aFreeCabinIsAvailableWithAQuote` | `200`, `available: true`, `quotedPrice` = nights × rate, empty `bookedRanges`; the cabin still has 0 bookings, so checking creates nothing |
+| `theQuoteIsWhatTheGuestPays` | Booking the quoted stay gives a `totalPrice` equal to `quotedPrice` |
+| `aMissingCheckOutIs400`, `aBadlyFormattedDateIs400`, `aCheckOutNotAfterCheckInIs400` | `400` with the field named: `is required`, `has the wrong format`, `must be after checkIn` |
 | `anUnknownCabinIs404` | `404` |
 
 ### 5.5 v1 cabins and bookings (G4): `CabinApiTest`, `BookingApiTest`
