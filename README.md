@@ -1,6 +1,6 @@
 # Kakum Lodge API tests
 
-![API tests](https://github.com/Benney-Walker/kakum-api-tests/actions/workflows/api-tests.yml/badge.svg)
+![API tests](https://github.com/Walker-stack-nsp/kakum-api-tests/actions/workflows/api-tests.yml/badge.svg)
 
 An automated black-box test suite for the
 [Kakum Lodge booking API](https://github.com/Benney-Walker/spring-web-c-kakum-lodge).
@@ -115,5 +115,5 @@ src/test/java/com/kakum/lodge/apitests/
 src/test/resources/schemas/              JSON Schemas taken from the OpenAPI contract
 Dockerfile                               Runs the suite in a container
 TESTPLAN.md                              What is tested, why, and the contract gaps found
-api-docs.json                             The API's contract, as tested
+openapi.json                             The API's contract, as tested
 ```
