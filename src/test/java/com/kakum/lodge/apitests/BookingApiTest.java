@@ -42,7 +42,6 @@ class BookingApiTest extends ApiTestBase {
                 .body(standardStayJson(cabinId))
                 .when()
                 .post(V1_BOOKINGS)
-                // then it is 201 with a Location (gap C1: the contract says 200), and the body is right
                 .then()
                 .statusCode(CREATED)
                 .contentType(ContentType.JSON)

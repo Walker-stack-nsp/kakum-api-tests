@@ -41,7 +41,6 @@ class CabinApiTest extends ApiTestBase {
                 .body(cabinJson(name, SLEEPS, NIGHTLY_RATE))
                 .when()
                 .post(CABINS)
-                // then it is 201 with a Location (gap C1: the contract says 200), and the body is right
                 .then()
                 .statusCode(CREATED)
                 .contentType(ContentType.JSON)
