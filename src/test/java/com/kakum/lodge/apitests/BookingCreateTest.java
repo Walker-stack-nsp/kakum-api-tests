@@ -22,7 +22,6 @@ class BookingCreateTest extends ApiTestBase {
 
     private static final String V2_BOOKING_LOCATION = ".*/api/v2/bookings/\\d+$";
     private static final String BAD_REQUEST_REASON = "Bad Request";
-    private static final String INVALID_REQUEST = "Invalid request";
     private static final String KEY_FIELD = "fields.'Idempotency-Key'";
     private static final int MAX_KEY_LENGTH = 64;
     private static final String BLANK_KEY = "   ";
@@ -107,7 +106,7 @@ class BookingCreateTest extends ApiTestBase {
                 .then()
                 .statusCode(BAD_REQUEST)
                 .body(matchesJsonSchemaInClasspath(API_ERROR_SCHEMA))
-                .body("fields.checkOut", equalTo("must be after checkIn"));
+                .body("fields.checkOut", equalTo(MUST_BE_AFTER_CHECK_IN));
     }
 
     @Test
@@ -125,7 +124,7 @@ class BookingCreateTest extends ApiTestBase {
                 .then()
                 .statusCode(BAD_REQUEST)
                 .body(matchesJsonSchemaInClasspath(API_ERROR_SCHEMA))
-                .body(KEY_FIELD, equalTo("is required"));
+                .body(KEY_FIELD, equalTo(REQUIRED));
         assertEquals(0, countBookingsForCabin(cabinId));
     }
 
@@ -184,7 +183,7 @@ class BookingCreateTest extends ApiTestBase {
                 .then()
                 .statusCode(BAD_REQUEST)
                 .body(matchesJsonSchemaInClasspath(API_ERROR_SCHEMA))
-                .body("fields.checkIn", equalTo("has the wrong format"));
+                .body("fields.checkIn", equalTo(WRONG_FORMAT));
     }
 
     @Test
@@ -222,6 +221,6 @@ class BookingCreateTest extends ApiTestBase {
                 .statusCode(NOT_FOUND)
                 .body(matchesJsonSchemaInClasspath(API_ERROR_SCHEMA))
                 .body("status", equalTo(NOT_FOUND))
-                .body("message", equalTo("Cabin " + UNKNOWN_ID + " not found"));
+                .body("message", equalTo(UNKNOWN_CABIN));
     }
 }

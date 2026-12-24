@@ -39,6 +39,7 @@ public abstract class ApiTestBase {
     protected static final String V2_BOOKING_HISTORY = "/api/v2/bookings/{id}/history";
     protected static final String V2_CABIN_AVAILABILITY = "/api/v2/cabins/{cabinId}/availability";
 
+    // ADDED constants, just above IDEMPOTENCY_KEY
     protected static final String BOOKING_DETAILS_SCHEMA = "schemas/booking-details.json";
     protected static final String API_ERROR_SCHEMA = "schemas/api-error.json";
     protected static final String BOOKING_HISTORY_SCHEMA = "schemas/booking-history.json";
@@ -59,6 +60,13 @@ public abstract class ApiTestBase {
     protected static final LocalDate STAY_CHECK_OUT = LocalDate.of(2030, 1, 15);
     protected static final int STAY_NIGHTS = 5;
     protected static final long UNKNOWN_ID = 999_999_999L;
+
+    protected static final String INVALID_REQUEST = "Invalid request";
+    protected static final String REQUIRED = "is required";
+    protected static final String WRONG_FORMAT = "has the wrong format";
+    protected static final String MUST_BE_AFTER_CHECK_IN = "must be after checkIn";
+    protected static final String UNKNOWN_CABIN = "Cabin " + UNKNOWN_ID + " not found";
+    protected static final String UNKNOWN_BOOKING = "Booking " + UNKNOWN_ID + " not found";
 
     private static final String BASE_URL_PROPERTY = "api.base-url";
     private static final String DEFAULT_BASE_URL = "http://localhost:8080";

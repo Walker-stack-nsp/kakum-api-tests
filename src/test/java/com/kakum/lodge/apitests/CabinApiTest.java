@@ -25,8 +25,6 @@ class CabinApiTest extends ApiTestBase {
     private static final int SLEEPS = 4;
     private static final int UPDATED_SLEEPS = 8;
     private static final BigDecimal UPDATED_RATE = new BigDecimal("1250.50");
-    private static final String INVALID_REQUEST = "Invalid request";
-    private static final String UNKNOWN_CABIN = "Cabin " + UNKNOWN_ID + " not found";
     private static final String INVALID_CABIN_JSON = """
             {"name": "", "sleeps": 0, "nightlyRate": -1}""";
 
@@ -41,6 +39,7 @@ class CabinApiTest extends ApiTestBase {
                 .body(cabinJson(name, SLEEPS, NIGHTLY_RATE))
                 .when()
                 .post(CABINS)
+                // then it is 201 with a Location (gap C1: the contract says 200), and the body is right
                 .then()
                 .statusCode(CREATED)
                 .contentType(ContentType.JSON)

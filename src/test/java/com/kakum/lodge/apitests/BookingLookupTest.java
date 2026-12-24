@@ -56,7 +56,7 @@ class BookingLookupTest extends ApiTestBase {
                 .then()
                 .statusCode(NOT_FOUND)
                 .body(matchesJsonSchemaInClasspath(API_ERROR_SCHEMA))
-                .body("message", equalTo("Booking " + UNKNOWN_ID + " not found"));
+                .body("message", equalTo(UNKNOWN_BOOKING));
     }
 
     @Test
@@ -71,7 +71,7 @@ class BookingLookupTest extends ApiTestBase {
                 .then()
                 .statusCode(BAD_REQUEST)
                 .body(matchesJsonSchemaInClasspath(API_ERROR_SCHEMA))
-                .body("fields.id", equalTo("has the wrong format"));
+                .body("fields.id", equalTo(WRONG_FORMAT));
     }
 
     @Test

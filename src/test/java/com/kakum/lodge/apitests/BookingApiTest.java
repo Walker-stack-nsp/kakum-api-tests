@@ -24,10 +24,7 @@ class BookingApiTest extends ApiTestBase {
     private static final String BOOKING_LOCATION = ".*/api/bookings/\\d+$";
     private static final String CABIN_ID_FILTER = "cabinId";
     private static final int UPDATED_GUESTS = 4;
-    private static final String INVALID_REQUEST = "Invalid request";
     private static final String CHECK_OUT_NOT_AFTER_CHECK_IN = "Check-out must be after check-in";
-    private static final String UNKNOWN_CABIN = "Cabin " + UNKNOWN_ID + " not found";
-    private static final String UNKNOWN_BOOKING = "Booking " + UNKNOWN_ID + " not found";
     private static final String INVALID_FIELDS_JSON = """
             {"cabinId": %d, "guests": 0, "guestName": "", "phone": ""}""";
 
@@ -42,6 +39,7 @@ class BookingApiTest extends ApiTestBase {
                 .body(standardStayJson(cabinId))
                 .when()
                 .post(V1_BOOKINGS)
+                // then it is 201 with a Location (gap C1: the contract says 200), and the body is right
                 .then()
                 .statusCode(CREATED)
                 .contentType(ContentType.JSON)

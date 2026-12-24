@@ -89,7 +89,7 @@ class AvailabilityTest extends ApiTestBase {
                 .then()
                 .statusCode(BAD_REQUEST)
                 .body(matchesJsonSchemaInClasspath(API_ERROR_SCHEMA))
-                .body("fields.checkOut", equalTo("is required"));
+                .body("fields.checkOut", equalTo(REQUIRED));
     }
 
     @Test
@@ -106,7 +106,7 @@ class AvailabilityTest extends ApiTestBase {
                 .then()
                 .statusCode(BAD_REQUEST)
                 .body(matchesJsonSchemaInClasspath(API_ERROR_SCHEMA))
-                .body("fields.checkIn", equalTo("has the wrong format"));
+                .body("fields.checkIn", equalTo(WRONG_FORMAT));
     }
 
     @Test
@@ -124,7 +124,7 @@ class AvailabilityTest extends ApiTestBase {
                 .then()
                 .statusCode(BAD_REQUEST)
                 .body(matchesJsonSchemaInClasspath(API_ERROR_SCHEMA))
-                .body("fields.checkOut", equalTo("must be after checkIn"));
+                .body("fields.checkOut", equalTo(MUST_BE_AFTER_CHECK_IN));
     }
 
     @Test
@@ -139,7 +139,7 @@ class AvailabilityTest extends ApiTestBase {
                 .then()
                 .statusCode(NOT_FOUND)
                 .body(matchesJsonSchemaInClasspath(API_ERROR_SCHEMA))
-                .body("message", equalTo("Cabin " + UNKNOWN_ID + " not found"));
+                .body("message", equalTo(UNKNOWN_CABIN));
     }
 
     private static RequestSpecification stayQuery(String checkIn, String checkOut) {
